@@ -16,7 +16,7 @@ resource functionApp 'Microsoft.Web/sites@2023-01-01' = {
     serverFarmId: appServicePlanId
     httpsOnly: true
     siteConfig: {
-      linuxFxVersion: 'NODE|16'  // OUTDATED: Using Node.js 16
+      linuxFxVersion: 'NODE|22'  // UPGRADED: Using Node.js 22 (GA)
       appSettings: [
         {
           name: 'AzureWebJobsStorage__accountName'
@@ -32,7 +32,7 @@ resource functionApp 'Microsoft.Web/sites@2023-01-01' = {
         }
         {
           name: 'WEBSITE_NODE_DEFAULT_VERSION'
-          value: '~16'
+          value: '~22'
         }
       ]
       ftpsState: 'Disabled'
