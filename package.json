@@ -1,8 +1,8 @@
 {
   "name": "sub-par-function-app",
   "version": "1.0.0",
-  "description": "A Node.js Azure Function App using outdated v3 programming model",
-  "main": "index.js",
+  "description": "A Node.js Azure Function App with outdated Node.js and extension bundles",
+  "main": "src/functions/*.js",
   "scripts": {
     "start": "func start",
     "test": "echo \"No tests configured\""
@@ -10,6 +10,8 @@
   "engines": {
     "node": "~16"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@azure/functions": "^4.0.0"
+  },
   "devDependencies": {}
 }

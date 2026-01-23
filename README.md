@@ -10,7 +10,6 @@ This Node.js Azure Function App uses several **outdated configurations** that sh
 |---------------|-------------------|-------------|
 | **Node.js Version** | 16 | 20 or 22 |
 | **Extension Bundles** | `[2.*, 3.0.0)` | `[4.*, 5.0.0)` |
-| **Programming Model** | v3 (uses function.json) | v4 |
 
 ## Project Structure
 
@@ -19,12 +18,10 @@ sub-par-function-app/
 ├── host.json              # Function host configuration (outdated bundles)
 ├── local.settings.json    # Development settings
 ├── package.json           # Dependencies (Node 16 engine)
-├── HttpTrigger/           # HTTP triggered function (v3 model)
-│   ├── index.js
-│   └── function.json      # v3 requires function.json files
-├── TimerTrigger/          # Timer triggered function (v3 model)
-│   ├── index.js
-│   └── function.json
+├── src/
+│   └── functions/         # v4 programming model
+│       ├── httpTrigger.js
+│       └── timerTrigger.js
 └── infra/                 # Bicep infrastructure
     ├── main.bicep         # Linux Consumption deployment
     └── main.bicepparam    # Parameters file
@@ -37,10 +34,19 @@ sub-par-function-app/
    npm install
    ```
 
-2. Start the function app:
+2. Start Azurite (required for timer trigger):
+   ```bash
+   azurite --silent --location c:\azurite --debug c:\azurite\debug.log
+   ```
+
+3. Start the function app:
    ```bash
    func start
    ```
+
+4. Test the HTTP trigger:
+   - http://localhost:7071/api/httpTrigger
+   - http://localhost:7071/api/httpTrigger?name=YourName
 
 ## Deploying to Azure
 
@@ -73,26 +79,7 @@ to:
 "version": "[4.*, 5.0.0)"
 ```
 
-### 3. Migrate to v4 Programming Model
-The v4 model does not use `function.json` files. Instead, functions are registered in code:
-
-```javascript
-// Modern v4 approach
-const { app } = require('@azure/functions');
-
-app.http('HttpTrigger', {
-    methods: ['GET', 'POST'],
-    authLevel: 'function',
-    handler: async (request, context) => {
-        context.log('HTTP trigger processed a request.');
-        const name = request.query.get('name') || await request.text();
-        return { body: `Hello, ${name}!` };
-    }
-});
-```
-
 ## Known Issues with Outdated Configurations
 
 1. **Node.js 16** - End of Life reached, security updates no longer provided
 2. **Extension Bundles v2.x** - Missing newer binding features and bug fixes
-3. **v3 Programming Model** - Less intuitive API, requires separate function.json files
