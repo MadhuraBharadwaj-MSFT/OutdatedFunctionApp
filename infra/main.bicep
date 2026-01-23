@@ -1,89 +1,70 @@
-// Bicep template for deploying a Node.js Function App to Linux Consumption SKU
-// NOTE: This configuration uses intentionally OUTDATED settings for demonstration
+targetScope = 'subscription'
 
-@description('The name of the function app')
-param functionAppName string = 'func-${uniqueString(resourceGroup().id)}'
+@minLength(1)
+@maxLength(64)
+@description('Name of the environment used to generate a unique hash for resources.')
+param environmentName string
 
-@description('The location for all resources')
-param location string = resourceGroup().location
+@minLength(1)
+@description('Primary location for all resources')
+param location string
 
-@description('The name of the storage account')
-param storageAccountName string = 'st${uniqueString(resourceGroup().id)}'
+var resourceToken = toLower(uniqueString(subscription().id, environmentName, location))
+var tags = { 'azd-env-name': environmentName }
 
-@description('The name of the app service plan')
-param appServicePlanName string = 'asp-${uniqueString(resourceGroup().id)}'
-
-// Storage Account for Function App
-resource storageAccount 'Microsoft.Storage/storageAccounts@2023-01-01' = {
-  name: storageAccountName
+// Resource Group
+resource rg 'Microsoft.Resources/resourceGroups@2021-04-01' = {
+  name: 'rg-${environmentName}'
   location: location
-  sku: {
-    name: 'Standard_LRS'
-  }
-  kind: 'StorageV2'
-  properties: {
-    supportsHttpsTrafficOnly: true
-    minimumTlsVersion: 'TLS1_2'
+  tags: tags
+}
+
+// Storage Account
+module storage './storage.bicep' = {
+  name: 'storage'
+  scope: rg
+  params: {
+    name: 'st${resourceToken}'
+    location: location
+    tags: tags
   }
 }
 
-// App Service Plan - Linux Consumption SKU (Y1)
-resource appServicePlan 'Microsoft.Web/serverfarms@2023-01-01' = {
-  name: appServicePlanName
-  location: location
-  kind: 'linux'
-  sku: {
-    name: 'Y1'
-    tier: 'Dynamic'
-  }
-  properties: {
-    reserved: true // Required for Linux
+// App Service Plan (Linux Consumption)
+module appServicePlan './appserviceplan.bicep' = {
+  name: 'appserviceplan'
+  scope: rg
+  params: {
+    name: 'plan-${resourceToken}'
+    location: location
+    tags: tags
   }
 }
 
-// Function App - Linux with Node.js 16 (OUTDATED)
-resource functionApp 'Microsoft.Web/sites@2023-01-01' = {
-  name: functionAppName
-  location: location
-  kind: 'functionapp,linux'
-  properties: {
-    serverFarmId: appServicePlan.id
-    httpsOnly: true
-    siteConfig: {
-      linuxFxVersion: 'NODE|16' // OUTDATED: Node.js 16 instead of 20 or 22
-      appSettings: [
-        {
-          name: 'AzureWebJobsStorage'
-          value: 'DefaultEndpointsProtocol=https;AccountName=${storageAccount.name};EndpointSuffix=${environment().suffixes.storage};AccountKey=${storageAccount.listKeys().keys[0].value}'
-        }
-        {
-          name: 'WEBSITE_CONTENTAZUREFILECONNECTIONSTRING'
-          value: 'DefaultEndpointsProtocol=https;AccountName=${storageAccount.name};EndpointSuffix=${environment().suffixes.storage};AccountKey=${storageAccount.listKeys().keys[0].value}'
-        }
-        {
-          name: 'WEBSITE_CONTENTSHARE'
-          value: toLower(functionAppName)
-        }
-        {
-          name: 'FUNCTIONS_EXTENSION_VERSION'
-          value: '~4'
-        }
-        {
-          name: 'FUNCTIONS_WORKER_RUNTIME'
-          value: 'node'
-        }
-        {
-          name: 'WEBSITE_NODE_DEFAULT_VERSION'
-          value: '~16' // OUTDATED: Using Node.js 16
-        }
-      ]
-      ftpsState: 'Disabled'
-      minTlsVersion: '1.2'
-    }
+// Function App
+module functionApp './functionapp.bicep' = {
+  name: 'functionapp'
+  scope: rg
+  params: {
+    name: 'func-${resourceToken}'
+    location: location
+    tags: tags
+    appServicePlanId: appServicePlan.outputs.id
+    storageAccountName: storage.outputs.name
   }
 }
 
-// Outputs
-output functionAppName string = functionApp.name
-output functionAppHostName string = functionApp.properties.defaultHostName
-output functionAppResourceId string = functionApp.id
+// RBAC - Grant Function App access to Storage
+module rbac './rbac.bicep' = {
+  name: 'rbac'
+  scope: rg
+  params: {
+    storageAccountName: storage.outputs.name
+    principalId: functionApp.outputs.principalId
+  }
+}
+
+output AZURE_LOCATION string = location
+output AZURE_TENANT_ID string = tenant().tenantId
+output SERVICE_API_NAME string = functionApp.outputs.name
+output SERVICE_API_URI string = functionApp.outputs.uri
